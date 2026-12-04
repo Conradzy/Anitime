@@ -691,6 +691,7 @@ export default function LandingPage() {
               Register as Seller
             </Link>
           </div>
+          <Link href="/auth" data-mob className={styles.navMobileLogin}>Login</Link>
           <button
             data-mob
             data-drawer-toggle=""
@@ -703,6 +704,7 @@ export default function LandingPage() {
           </button>
         </div>
         <div data-drawer className={styles.navDrawer}>
+          <Link href="/auth" data-drawer-link="" className={styles.drawerLink}>Login</Link>
           <a href="#home" data-drawer-link="" className={styles.drawerLink}>Home</a>
           <a href="#marketplace" data-drawer-link="" className={styles.drawerLink}>Marketplace</a>
           <a href="#crops" data-drawer-link="" className={styles.drawerLink}>Crops</a>

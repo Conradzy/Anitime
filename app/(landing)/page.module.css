@@ -214,6 +214,22 @@
 .navLogin:hover {
   color: #a7c641;
 }
+.navMobileLogin {
+  display: none;
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 14px;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(246, 245, 239, 0.3);
+  border-radius: 12px;
+  color: #f6f5ef;
+  font-size: 14px;
+  font-weight: 500;
+}
+.navMobileLogin:hover { color: #a7c641; }
+.navMobileLogin:focus-visible { outline: 2px solid #a7c641; outline-offset: 3px; }
 .navRegisterBtn {
   font-size: 14px;
   font-weight: 600;
@@ -232,7 +248,7 @@
 }
 .navBurger {
   display: none;
-  margin-left: auto;
+  margin-left: 0;
   width: 42px;
   height: 42px;
   border-radius: 12px;
@@ -243,6 +259,7 @@
   cursor: pointer;
   flex-direction: column;
   gap: 5px;
+  flex-shrink: 0;
 }
 .navBurgerBarLong {
   display: block;
