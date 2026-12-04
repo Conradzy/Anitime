@@ -246,7 +246,7 @@ function DeliveriesInner() {
           <div data-maparea="" className={styles.mapArea}>
             <div className={styles.mapWrap}>
               {layer === 'photo' ? (
-                <DeliveryMap3D ref={mapRef} deliveries={mapDeliveries} selectedId={selectedMapId} onSelect={onMapSelect} />
+                <DeliveryMap3D ref={mapRef} deliveries={mapDeliveries} selectedId={selectedMapId} onSelect={onMapSelect} onStreetMap={() => setLayer('street')} />
               ) : (
                 <DeliveryMap2D ref={mapRef} deliveries={mapDeliveries} selectedId={selectedMapId} onSelect={onMapSelect} />
               )}

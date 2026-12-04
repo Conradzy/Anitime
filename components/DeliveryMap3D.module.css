@@ -69,6 +69,9 @@
   color: #b4462f;
   pointer-events: auto;
 }
+.recovery { display:flex; justify-content:center; flex-wrap:wrap; gap:8px; margin-top:12px; }
+.recovery button { border:1px solid #a7c641; border-radius:10px; padding:9px 12px; background:#f6f5ef; color:#062f24; font:inherit; cursor:pointer; }
+.recovery button:hover { background:#e5edcd; }
 
 .tip {
   position: absolute;

@@ -5,6 +5,8 @@ import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef } from 'rea
 import { MapContainer, TileLayer, Marker, Polyline, Popup, Tooltip, useMap } from 'react-leaflet';
 import L, { type Map as LeafletMap } from 'leaflet';
 import RegionBoundary from './RegionBoundary';
+import StorePins2D from './StorePins2D';
+import type { Store } from '@/lib/stores';
 
 export type MapPlace = { lat: number; lng: number; label: string };
 
@@ -145,8 +147,10 @@ const DeliveryMap = forwardRef<
     deliveries: MapDelivery[];
     selectedId: string;
     onSelect: (id: string) => void;
+    stores?: Store[];
+    onViewStore?: (store: Store) => void;
   }
->(function DeliveryMap({ deliveries, selectedId, onSelect }, ref) {
+>(function DeliveryMap({ deliveries, selectedId, onSelect, stores, onViewStore }, ref) {
   const mapInstanceRef = useRef<LeafletMap | null>(null);
 
   const all = useMemo(() => boundsOf(deliveries.map((d) => d.path)), [deliveries]);
@@ -178,6 +182,7 @@ const DeliveryMap = forwardRef<
       />
 
       <RegionBoundary />
+      {stores && <StorePins2D stores={stores} onView={onViewStore} />}
       {deliveries.map((d) => {
         const on = d.id === selectedId;
         return (

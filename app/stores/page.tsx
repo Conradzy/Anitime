@@ -38,9 +38,9 @@ export default function StoresPage() {
         <div className={mapStyles.mapArea}>
           <div className={mapStyles.mapWrap}>
             {layer === 'photo' ? (
-              <Map3D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} stores={STORES} onViewStore={setStore} suspended={Boolean(store)} />
+              <Map3D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} stores={STORES} onViewStore={setStore} suspended={Boolean(store)} onStreetMap={() => setLayer('street')} />
             ) : (
-              <Map2D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} />
+              <Map2D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} stores={STORES} onViewStore={setStore} />
             )}
           </div>
           <div className={styles.toolbox} aria-label="Map controls" role="group">

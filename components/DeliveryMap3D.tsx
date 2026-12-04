@@ -72,13 +72,13 @@ function describeError(e: unknown): string {
   const err = e as { statusCode?: number; message?: string } | null;
   const msg = err?.message ?? '';
   if (err?.statusCode === 403 || /\b403\b/.test(msg)) {
-    return "Google refused the request (403). Check that the API key is valid, the Map Tiles API is enabled with billing on the project, and the key's website restriction allows this address (for example http://localhost:3000/*).";
+    return 'Google could not authorize the 3D map for this website. You can use the street map while access is restored.';
   }
   if (err?.statusCode === 400 || /API key not valid|\b400\b/.test(msg)) {
-    return 'Google rejected the API key (400). Double-check NEXT_PUBLIC_GOOGLE_MAPS_API_KEY in .env and restart the dev server.';
+    return 'Google could not authorize the 3D map. Please use the street map for now.';
   }
   if (/webgl/i.test(msg)) return 'This browser or device does not support WebGL, which the 3D map needs.';
-  return msg || 'The 3D map could not be loaded.';
+  return 'The 3D map could not be loaded. Check your connection, retry, or use the street map.';
 }
 
 function focusRoute(ctx: SceneCtx, id: string, duration: number) {
@@ -304,6 +304,7 @@ type Keeper = {
   bridge: Bridge;
   heartbeat: number | undefined;
   disposeTimer: number | undefined;
+  loadingTimer?: number;
   detachWheel: () => void;
 };
 
@@ -319,7 +320,7 @@ const notify = (k: Keeper) => k.listeners.forEach((fn) => fn());
 function startHeartbeat(k: Keeper) {
   if (k.heartbeat !== undefined) return;
   k.heartbeat = window.setInterval(() => {
-    if (k.ctx.anim && !document.hidden && !k.viewer.isDestroyed()) k.viewer.scene.requestRender();
+    if ((k.ctx.anim || k.status === 'loading') && !document.hidden && !k.viewer.isDestroyed()) k.viewer.scene.requestRender();
   }, 40);
 }
 
@@ -331,6 +332,7 @@ function stopHeartbeat(k: Keeper) {
 function destroyKeeper(k: Keeper) {
   stopHeartbeat(k);
   window.clearTimeout(k.disposeTimer);
+  window.clearTimeout(k.loadingTimer);
   k.detachWheel();
   k.host.remove();
   k.credits.remove();
@@ -536,6 +538,8 @@ async function buildKeeper(root: HTMLElement, deliveries: MapDelivery[], selecte
   // Render only when something changed (camera moves, tiles arrive,
   // selection restyles) instead of redrawing at the display's full refresh rate.
   const scene = v.scene;
+  // Avoid rendering millions of extra pixels on high-DPI phones and laptops.
+  v.resolutionScale = Math.min(1, 1.5 / (window.devicePixelRatio || 1));
   scene.requestRenderMode = true;
   scene.maximumRenderTimeChange = Number.POSITIVE_INFINITY;
   scene.msaaSamples = 1; // multisampling is expensive on photoreal tiles
@@ -681,20 +685,32 @@ async function buildKeeper(root: HTMLElement, deliveries: MapDelivery[], selecte
   applySelection(ctx, selectedId, 0);
   keeper = k;
 
-  // The tiles keep loading in the background; the map shows a status
-  // overlay until the first ones are in.
+  const fail = (message: string) => {
+    if (v.isDestroyed()) return;
+    window.clearTimeout(k.loadingTimer);
+    k.status = 'error';
+    k.errorMsg = message;
+    notify(k);
+  };
+  let tileFailure = '';
+  k.loadingTimer = window.setTimeout(() => {
+    if (k.status === 'loading') fail(tileFailure || 'The 3D map is taking too long to load. Retry or switch to the street map.');
+  }, 30000);
+  v.scene.renderError.addEventListener(() => fail('This device could not render the 3D map. Retry or use the street map.'));
+
+  // Show the map as soon as there is visible content, without waiting for
+  // every high-detail tile in the initial view to finish downloading.
   Cesium.createGooglePhotorealistic3DTileset(
     { key: API_KEY, onlyUsingWithGoogleGeocoder: true },
     {
       showCreditsOnScreen: true,
       // Slightly coarser than the default (16) — noticeably fewer tiles
       // to fetch and draw, with little visible loss at map distances.
-      maximumScreenSpaceError: 22,
+      maximumScreenSpaceError: 32,
       dynamicScreenSpaceError: true,
-      // Keep more tiles in memory so panning back over an area
-      // doesn't re-download it.
-      cacheBytes: 768 * 1024 * 1024,
-      maximumCacheOverflowBytes: 512 * 1024 * 1024,
+      // Bound GPU memory use on phones while retaining tiles for nearby pans.
+      cacheBytes: 256 * 1024 * 1024,
+      maximumCacheOverflowBytes: 128 * 1024 * 1024,
     }
   )
     .then((tileset) => {
@@ -702,17 +718,23 @@ async function buildKeeper(root: HTMLElement, deliveries: MapDelivery[], selecte
         tileset.destroy();
         return;
       }
-      v.scene.primitives.add(tileset);
-      tileset.initialTilesLoaded.addEventListener(() => {
+      const removeVisible = tileset.tileVisible.addEventListener(() => {
+        removeVisible();
+        window.clearTimeout(k.loadingTimer);
         k.status = 'ready';
+        k.errorMsg = '';
         notify(k);
       });
+      tileset.tileFailed.addEventListener((error: { message?: string }) => {
+        // Do not turn a usable map into an error for a single missing tile.
+        tileFailure = describeError(error);
+        if (k.status === 'loading' && /\b(400|401|403)\b/.test(error.message || '')) fail(tileFailure);
+      });
+      v.scene.primitives.add(tileset);
+      v.scene.requestRender();
     })
     .catch((e) => {
-      console.error('3D map failed to load', e);
-      k.status = 'error';
-      k.errorMsg = describeError(e);
-      notify(k);
+      fail(describeError(e));
     });
 
   return k;
@@ -724,11 +746,13 @@ const DeliveryMap3D = forwardRef<
     deliveries: MapDelivery[];
     stores?: Store[];
     onViewStore?: (store: Store) => void;
+    onStreetMap?: () => void;
     suspended?: boolean;
     selectedId: string;
     onSelect: (id: string) => void;
   }
->(function DeliveryMap3D({ deliveries, selectedId, onSelect, stores, onViewStore, suspended = false }, ref) {
+>(function DeliveryMap3D({ deliveries, selectedId, onSelect, stores, onViewStore, onStreetMap, suspended = false }, ref) {
+  const [retry, setRetry] = useState(0);
   const [storeScene, setStoreScene] = useState<SceneCtx | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const ctxRef = useRef<SceneCtx | null>(null);
@@ -774,6 +798,13 @@ const DeliveryMap3D = forwardRef<
     if (!root) return;
     let cancelled = false;
     let active: Keeper | null = null;
+    // Covers a stalled code download too, before a Cesium viewer exists.
+    const bootstrapTimer = window.setTimeout(() => {
+      if (!cancelled && !active) {
+        setStatus('error');
+        setErrorMsg('The 3D viewer is taking too long to start. Retry or use the street map.');
+      }
+    }, 30000);
     const sig = signatureOf(deliveriesRef.current);
 
     const bridge: Bridge = {
@@ -788,6 +819,7 @@ const DeliveryMap3D = forwardRef<
       setErrorMsg(active.errorMsg);
     };
     const adopt = (k: Keeper) => {
+      window.clearTimeout(bootstrapTimer);
       active = k;
       k.listeners.add(sync);
       ctxRef.current = k.ctx;
@@ -805,8 +837,9 @@ const DeliveryMap3D = forwardRef<
 
     async function start() {
       if (!API_KEY) {
+        window.clearTimeout(bootstrapTimer);
         setStatus('error');
-        setErrorMsg('No Google Maps API key found. Add NEXT_PUBLIC_GOOGLE_MAPS_API_KEY to .env and restart the dev server.');
+        setErrorMsg('The 3D map is not configured. Please use the street map.');
         return;
       }
 
@@ -828,6 +861,7 @@ const DeliveryMap3D = forwardRef<
         }
         k = await building;
       } catch (e) {
+        window.clearTimeout(bootstrapTimer);
         console.error('3D map failed to load', e);
         if (!cancelled) {
           setStatus('error');
@@ -852,13 +886,14 @@ const DeliveryMap3D = forwardRef<
 
     return () => {
       cancelled = true;
+      window.clearTimeout(bootstrapTimer);
       ctxRef.current = null;
       if (active) {
         active.listeners.delete(sync);
         detachKeeper(active);
       }
     };
-  }, []);
+  }, [retry]);
 
   // Keep the last frame behind the drawer; stop both rendering and camera input.
   // The same live viewer and tile cache also survive page navigation for 20 minutes.
@@ -925,6 +960,10 @@ const DeliveryMap3D = forwardRef<
         <div className={styles.status}>
           <div className={status === 'error' ? styles.statusBoxError : styles.statusBox}>
             {status === 'error' ? errorMsg : 'Loading photorealistic 3D map…'}
+            {status === 'error' && <div className={styles.recovery}>
+              <button type="button" onClick={() => { setStatus('loading'); setErrorMsg(''); setSceneReady(false); setStoreScene(null); setRetry(value => value + 1); }}>Retry 3D map</button>
+              {onStreetMap && <button type="button" onClick={onStreetMap}>Use street map</button>}
+            </div>}
           </div>
         </div>
       )}
