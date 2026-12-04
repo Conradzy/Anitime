@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto';
 import bcrypt from 'bcryptjs';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
-import { GOOGLE_CLIENT_ID, verifyGoogleCredential } from '@/lib/google-auth';
+import { GOOGLE_CLIENT_ID, verifyGoogleCredential, exchangeGoogleCode, googleContinuation } from '@/lib/google-auth';
 import { startSession } from '@/lib/session-store';
 import { SESSION_COOKIE, SESSION_MAX_AGE, SESSION_MAX_AGE_EXTENDED } from '@/lib/session';
 
@@ -40,7 +40,9 @@ export async function POST(req: NextRequest) {
   }
   const body = await req.json().catch(() => null);
   const nonce = req.cookies.get(NONCE_COOKIE)?.value;
-  if (!nonce || typeof body?.credential !== 'string' || body.credential.length > 12000 || typeof body.nonce !== 'string' || body.nonce !== nonce) {
+  const hasCode = typeof body?.code === 'string' && body.code.length > 0 && body.code.length <= 4096;
+  const hasCredential = typeof body?.credential === 'string' && body.credential.length > 0 && body.credential.length <= 12000;
+  if (!nonce || hasCode === hasCredential || typeof body?.nonce !== 'string' || body.nonce !== nonce) {
     return reply({ error: 'Sign-in expired. Please try Google again.' }, 400);
   }
   const attempt = await prisma.googleSignInChallenge.updateMany({
@@ -48,7 +50,9 @@ export async function POST(req: NextRequest) {
   });
   if (!attempt.count) return reply({ error: 'Sign-in expired or too many attempts. Please restart Google sign-in.' }, 429);
   let identity;
-  try { identity = await verifyGoogleCredential(body.credential, nonce); }
+  try { identity = hasCode
+    ? await exchangeGoogleCode(body.code, new URL(req.headers.get('origin')!).origin)
+    : await verifyGoogleCredential(body.credential, nonce); }
   catch { return reply({ error: 'Google could not verify this sign-in. Please try again.' }, 401); }
   try {
     let user = await prisma.user.findUnique({ where: { googleId: identity.sub } });
@@ -58,13 +62,13 @@ export async function POST(req: NextRequest) {
       if (user) {
         if (user.googleId) return reply({ error: 'This AniTime account is linked to another Google account. Use your original sign-in.' }, 409);
         if (!user.emailVerified) return reply({ error: 'Verify your existing AniTime email account first, then link Google.' }, 403);
-        if (typeof body.password !== 'string' || !body.password) return reply({ step: 'link', email: identity.email, name: identity.name });
+        if (typeof body.password !== 'string' || !body.password) return reply({ step: 'link', email: identity.email, name: identity.name, credential: googleContinuation(identity, nonce) });
         if (body.password.length > 256 || !await bcrypt.compare(body.password, user.passwordHash)) return reply({ error: 'Incorrect AniTime password. Please try again.' }, 401);
         link = true;
       } else {
         // Google cannot confirm current ownership of third-party email inboxes.
         if (!identity.authoritativeEmail) return reply({ error: 'For this email provider, register and verify your email with AniTime first, then link Google.' }, 403);
-        if (!body.registration) return reply({ step: 'register', email: identity.email, name: identity.name });
+        if (!body.registration) return reply({ step: 'register', email: identity.email, name: identity.name, credential: googleContinuation(identity, nonce) });
         const registration = body.registration;
         const products: string[] = Array.isArray(registration.products) ? [...new Set<string>(registration.products.filter((item: unknown) => typeof item === 'string' && crops.has(item)))] : [];
         if (!['SELLER', 'BUYER'].includes(registration.role) || !products.length || registration.agreeTerms !== true) return reply({ error: 'Choose an account type, select produce and accept the terms.' }, 400);

@@ -1,10 +1,13 @@
 .root { width:100%; display:grid; justify-items:center; gap:8px; }
 .root > div { width:100%; }
-.buttonFrame { min-height:48px; max-width:400px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; }
-.registerButton { min-height:54px; }
-.googleControl { display:flex; justify-content:center; width:100%; min-width:0; }
+.googleButton { width:100%; height:48px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; gap:10px; padding:0 16px; border:1px solid #747775; border-radius:14px; background:#fff; color:#1f1f1f; font:inherit; font-size:14.5px; font-weight:500; cursor:pointer; transition:transform .3s ease, box-shadow .3s ease, border-color .3s ease; }
+.googleButton:hover:not(:disabled) { transform:translateY(-1px); border-color:#062f24; box-shadow:0 12px 22px -16px rgba(6,47,36,.5); }
+.googleButton:focus-visible { outline:2px solid #2f6b45; outline-offset:3px; }
+.googleButton:disabled { opacity:.55; cursor:wait; }
+.registerButton { height:54px; border-radius:16px; font-size:15.5px; }
+.googleLogo { width:20px; height:20px; flex:0 0 20px; }
+@media (prefers-reduced-motion:reduce) { .googleButton { transition:none; } .googleButton:hover:not(:disabled) { transform:none; } }
 .root small { color:#53675c; }
-.disabled { opacity:.55; pointer-events:none; }
 .dialog { width:min(440px,calc(100% - 32px)); max-height:calc(100dvh - 40px); padding:28px; border:0; border-radius:22px; color:#062f24; background:#f6f5ef; box-shadow:0 20px 80px #062f2444; }
 .dialog::backdrop { background:#062f2499; }
 .dialog form { display:grid; gap:15px; }
