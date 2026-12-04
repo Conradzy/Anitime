@@ -8,7 +8,7 @@ import styles from './GoogleSignIn.module.css';
 
 type GoogleApi = { accounts: { id: {
   initialize: (options: { client_id: string; nonce: string; callback: (response: { credential: string }) => void; auto_select: boolean }) => void;
-  renderButton: (element: HTMLElement, options: { type: string; theme: string; size: string; text: string; width: number }) => void;
+  renderButton: (element: HTMLElement, options: { type: string; theme: string; size: string; shape: string; text: string; width: number }) => void;
 } } };
 type NextStep = { step: 'link' | 'register'; email: string; name: string; credential: string };
 
@@ -63,7 +63,7 @@ export default function GoogleSignIn({ mode, initialRole, keepSignedIn }: { mode
           if (!width || width === renderedWidth) return;
           renderedWidth = width;
           button.current.replaceChildren();
-          google.accounts.id.renderButton(button.current, { type: 'standard', theme: 'outline', size: 'large', text: mode === 'login' ? 'continue_with' : 'signup_with', width });
+          google.accounts.id.renderButton(button.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: mode === 'login' ? 'continue_with' : 'signup_with', width });
         };
         render();
         resizeObserver = new ResizeObserver(render);

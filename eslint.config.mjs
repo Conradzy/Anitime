@@ -9,6 +9,9 @@ const eslintConfig = defineConfig([
   globalIgnores([
     // Default ignores of eslint-config-next:
     ".next/**",
+    ".next-build/**",
+    "public/cesium/**",
+    "lib/generated/prisma/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

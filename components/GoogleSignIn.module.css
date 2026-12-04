@@ -1,8 +1,7 @@
 .root { width:100%; display:grid; justify-items:center; gap:8px; }
 .root > div { width:100%; }
-.buttonFrame { min-height:48px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; border:1px solid rgba(6,47,36,.34); border-radius:14px; background:#fff; color:#062f24; }
-.buttonFrame:focus-within { outline:2px solid #062f24; outline-offset:3px; }
-.registerButton { min-height:54px; border-radius:16px; }
+.buttonFrame { min-height:48px; max-width:400px; box-sizing:border-box; display:flex; align-items:center; justify-content:center; }
+.registerButton { min-height:54px; }
 .googleControl { display:flex; justify-content:center; width:100%; min-width:0; }
 .root small { color:#53675c; }
 .disabled { opacity:.55; pointer-events:none; }

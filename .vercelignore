@@ -1,0 +1,18 @@
+.env*
+.git
+.agents
+.claude
+.codex
+.windsurf
+.uploads
+.next
+.next-build
+node_modules
+lib/generated/prisma
+public/cesium
+public/uploads/regionxi roads
+philippines_all_roads.geojson
+data
+output
+tmp
+*.tsbuildinfo
