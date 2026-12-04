@@ -7,6 +7,7 @@ import type { DeliveryMapHandle, MapDelivery } from '@/components/DeliveryMap';
 import styles from './DeliveryMap3D.module.css';
 import StorePins3D from './StorePins3D';
 import type { Store } from '@/lib/stores';
+import { loadCesium } from '@/lib/load-cesium';
 
 type CesiumModule = typeof CesiumNS;
 
@@ -492,8 +493,7 @@ function syncRoutes(ctx: SceneCtx, deliveries: MapDelivery[]) {
 async function buildKeeper(root: HTMLElement, deliveries: MapDelivery[], selectedId: string, sig: string): Promise<Keeper> {
   // Cesium loads its web workers, decoders and textures from here
   // (copied into public/cesium by scripts/copy-cesium-assets.mjs).
-  (window as unknown as { CESIUM_BASE_URL?: string }).CESIUM_BASE_URL = '/cesium';
-  const Cesium = await import('cesium');
+  const Cesium = await loadCesium();
 
   // These two elements live as long as the viewer, outside React's control.
   const host = document.createElement('div');

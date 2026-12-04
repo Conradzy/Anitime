@@ -18,14 +18,19 @@ if (!fs.existsSync(SRC)) {
 }
 
 const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'node_modules', 'cesium', 'package.json'), 'utf8')).version;
-if (fs.existsSync(MARKER) && fs.readFileSync(MARKER, 'utf8') === version) {
+if (fs.existsSync(MARKER) && fs.readFileSync(MARKER, 'utf8') === version && fs.existsSync(path.join(DEST, 'Cesium.js'))) {
   console.log(`[cesium] public/cesium already up to date (${version})`);
   process.exit(0);
 }
 
+// DEST is fixed under this project's public directory.
+if (!DEST.startsWith(ROOT + path.sep) || path.relative(ROOT, DEST) !== path.join('public', 'cesium')) {
+  throw new Error('Invalid Cesium asset destination');
+}
 fs.rmSync(DEST, { recursive: true, force: true });
 for (const dir of ['Workers', 'ThirdParty', 'Assets', 'Widgets']) {
   fs.cpSync(path.join(SRC, dir), path.join(DEST, dir), { recursive: true });
 }
+fs.copyFileSync(path.join(SRC, 'Cesium.js'), path.join(DEST, 'Cesium.js'));
 fs.writeFileSync(MARKER, version);
 console.log(`[cesium] copied runtime assets to public/cesium (${version})`);
