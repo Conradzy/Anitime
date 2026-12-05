@@ -8,6 +8,7 @@ import styles from './DeliveryMap3D.module.css';
 import StorePins3D from './StorePins3D';
 import type { Store } from '@/lib/stores';
 import { loadCesium } from '@/lib/load-cesium';
+import type { VehiclePosition } from './useRouteTravel';
 
 type CesiumModule = typeof CesiumNS;
 
@@ -38,6 +39,7 @@ type SceneCtx = {
   routes: Map<string, RouteData>;
   stops: Map<string, StopData>;
   truck: CesiumNS.Entity;
+  animatedTruckPosition: CesiumNS.PositionProperty;
   everything: CesiumNS.Cartesian3[];
   anim: TruckAnim | null;
   focusedId: string | null;
@@ -134,6 +136,7 @@ function applySelection(ctx: SceneCtx, selectedId: string, flyDuration: number) 
 
   const selected = ctx.routes.get(selectedId);
   if (selected) {
+    ctx.truck.position = ctx.animatedTruckPosition;
     // Pace the truck by route length so long trips don't look frantic.
     ctx.anim = { route: selected, start: performance.now(), durationMs: Math.max(9000, (selected.total / 1000) * 250) };
     ctx.truck.show = true;
@@ -614,7 +617,7 @@ async function buildKeeper(root: HTMLElement, deliveries: MapDelivery[], selecte
     });
   }
 
-  const ctx: SceneCtx = { Cesium, viewer: v, routes, stops, truck, everything, anim: null, focusedId: null, orbitId: 0 };
+  const ctx: SceneCtx = { Cesium, viewer: v, routes, stops, truck, animatedTruckPosition: truck.position!, everything, anim: null, focusedId: null, orbitId: 0 };
   const k: Keeper = {
     Cesium, viewer: v, ctx, host, credits, sig,
     status: 'loading', errorMsg: '',
@@ -748,10 +751,12 @@ const DeliveryMap3D = forwardRef<
     onViewStore?: (store: Store) => void;
     onStreetMap?: () => void;
     suspended?: boolean;
+    livePosition?: VehiclePosition | null;
+    animateVehicle?: boolean;
     selectedId: string;
     onSelect: (id: string) => void;
   }
->(function DeliveryMap3D({ deliveries, selectedId, onSelect, stores, onViewStore, onStreetMap, suspended = false }, ref) {
+>(function DeliveryMap3D({ deliveries, selectedId, onSelect, stores, onViewStore, onStreetMap, suspended = false, livePosition, animateVehicle = true }, ref) {
   const [retry, setRetry] = useState(0);
   const [storeScene, setStoreScene] = useState<SceneCtx | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -934,6 +939,23 @@ const DeliveryMap3D = forwardRef<
     if (!sceneReady || !ctx || ctx.viewer.isDestroyed()) return;
     applySelection(ctx, selectedId, 1.6);
   }, [sceneReady, selectedId, sig]);
+
+  useEffect(() => {
+    const ctx = ctxRef.current;
+    if (!sceneReady || !ctx || ctx.viewer.isDestroyed()) return;
+    if (!animateVehicle || livePosition) {
+      ctx.anim = null;
+      ctx.truck.show = Boolean(livePosition);
+      if (livePosition) {
+        ctx.truck.position = new ctx.Cesium.ConstantPositionProperty(ctx.Cesium.Cartesian3.fromDegrees(livePosition.lng, livePosition.lat));
+        if (livePosition.following && !suspended) ctx.viewer.camera.flyTo({
+          destination: ctx.Cesium.Cartesian3.fromDegrees(livePosition.lng, livePosition.lat, 1500),
+          orientation: { heading: 0, pitch: -Math.PI / 2, roll: 0 }, duration: 0.6,
+        });
+      }
+      ctx.viewer.scene.requestRender();
+    }
+  }, [sceneReady, storeScene, selectedId, sig, livePosition, animateVehicle, suspended]);
 
   return (
     <div ref={rootRef} className={styles.root}>

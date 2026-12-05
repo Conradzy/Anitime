@@ -2,7 +2,7 @@
 
 /** Indicative pump price, in pesos per liter. Update this one number when
  * prices move; every panel uses it. */
-export const FUEL_PRICE_PER_LITER = 94;
+export const FUEL_PRICE_PER_LITER = 64;
 
 export const VEHICLE_SET = [
   // speed = average road speed in km/h once traffic and stops are counted
@@ -25,11 +25,14 @@ export function haulEstimate(oneWayKm: number, vehicle: Vehicle, fuelPrice: numb
   const hours = oneWayKm / vehicle.speed;
   const totalMinutes = Math.max(1, Math.round(hours * 60));
   const roundTripKm = oneWayKm * 2;
+  const oneWayLiters = oneWayKm / vehicle.kmpl;
   const liters = roundTripKm / vehicle.kmpl;
   return {
     hours,
     etaLabel: totalMinutes >= 60 ? `${Math.floor(totalMinutes / 60)} hr ${totalMinutes % 60} min` : `${totalMinutes} min`,
     roundTripKm,
+    oneWayLiters,
+    oneWayCost: oneWayLiters * fuelPrice,
     liters,
     cost: liters * fuelPrice,
   };

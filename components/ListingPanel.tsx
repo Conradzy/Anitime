@@ -425,7 +425,7 @@ export function ListingPanel({
                 </p>
               )}
               <p className={styles.haulingDisclaimer}>
-                Distance follows real roads. Fuel is priced at about ₱94 per liter and speeds are averages — confirm
+                Distance follows real roads. Fuel is priced at {peso(fuel.price, 2)} per liter and speeds are averages — confirm
                 hauling terms during negotiation.
               </p>
             </div>

@@ -7,6 +7,7 @@ import L, { type Map as LeafletMap } from 'leaflet';
 import RegionBoundary from './RegionBoundary';
 import StorePins2D from './StorePins2D';
 import type { Store } from '@/lib/stores';
+import type { VehiclePosition } from './useRouteTravel';
 
 export type MapPlace = { lat: number; lng: number; label: string };
 
@@ -129,7 +130,7 @@ function TruckMarker({ path }: { path: [number, number][] }) {
  * when the selection changes. */
 function Framing({ deliveries, selectedId }: { deliveries: MapDelivery[]; selectedId: string }) {
   const map = useMap();
-  const setKey = deliveries.map((d) => d.id).join(',');
+  const setKey = deliveries.map((d) => `${d.id}:${d.origin.lat},${d.origin.lng}:${d.dest.lat},${d.dest.lng}:${d.path.length}`).join(',');
 
   useEffect(() => {
     const sel = deliveries.find((d) => d.id === selectedId);
@@ -141,6 +142,16 @@ function Framing({ deliveries, selectedId }: { deliveries: MapDelivery[]; select
   return null;
 }
 
+function LiveVehicle({ point }: { point: VehiclePosition }) {
+  const map = useMap();
+  useEffect(() => {
+    if (point.following) map.setView([point.lat, point.lng], Math.max(map.getZoom(), 15), { animate: true });
+  }, [map, point]);
+  return <Marker position={[point.lat, point.lng]} icon={truckIcon()} zIndexOffset={1000}>
+    <Tooltip>Vehicle location · GPS accuracy ±{Math.round(point.accuracy)} m</Tooltip>
+  </Marker>;
+}
+
 const DeliveryMap = forwardRef<
   DeliveryMapHandle,
   {
@@ -149,8 +160,10 @@ const DeliveryMap = forwardRef<
     onSelect: (id: string) => void;
     stores?: Store[];
     onViewStore?: (store: Store) => void;
+    livePosition?: VehiclePosition | null;
+    animateVehicle?: boolean;
   }
->(function DeliveryMap({ deliveries, selectedId, onSelect, stores, onViewStore }, ref) {
+>(function DeliveryMap({ deliveries, selectedId, onSelect, stores, onViewStore, livePosition, animateVehicle = true }, ref) {
   const mapInstanceRef = useRef<LeafletMap | null>(null);
 
   const all = useMemo(() => boundsOf(deliveries.map((d) => d.path)), [deliveries]);
@@ -243,7 +256,7 @@ const DeliveryMap = forwardRef<
         );
       })}
 
-      {selected && selected.path.length > 1 && <TruckMarker path={selected.path} />}
+      {livePosition ? <LiveVehicle point={livePosition} /> : animateVehicle && selected && selected.path.length > 1 && <TruckMarker path={selected.path} />}
       <Framing deliveries={deliveries} selectedId={selectedId} />
     </MapContainer>
   );

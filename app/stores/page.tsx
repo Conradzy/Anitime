@@ -3,19 +3,21 @@
 import { useRef, useState, type CSSProperties } from 'react';
 import dynamic from 'next/dynamic';
 import { AppSidebar } from '@/components/AppSidebar';
-import type { DeliveryMapHandle, MapDelivery } from '@/components/DeliveryMap';
+import type { DeliveryMapHandle } from '@/components/DeliveryMap';
 import mapStyles from '../deliveries/page.module.css';
 import styles from './page.module.css';
 import { STORES, type Store } from '@/lib/stores';
 import StoreDrawer from '@/components/StoreDrawer';
-import StoreRouteActions from '@/components/StoreRouteActions';
+import StoreRouteActions, { type StoreRoute } from '@/components/StoreRouteActions';
+import StoreRouteSummary from '@/components/StoreRouteSummary';
 import StoreMessageAction from '@/components/StoreMessageAction';
+import type { VehiclePosition } from '@/components/useRouteTravel';
 
 const Map3D = dynamic(() => import('@/components/DeliveryMap3D'), { ssr: false });
 const Map2D = dynamic(() => import('@/components/DeliveryMap'), { ssr: false });
 const HAS_3D = Boolean(process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY);
 // Explore the map without displaying private delivery routes on the Stores page.
-const EMPTY_ROUTES: MapDelivery[] = [];
+const EMPTY_ROUTES: StoreRoute[] = [];
 const onSelect = () => {};
 const CAMERA_CONTROLS = [
   ['tiltUp', 'Tilt up', 'M4 13l6-6 6 6'],
@@ -27,7 +29,9 @@ const CAMERA_CONTROLS = [
 export default function StoresPage() {
   const [mini, setMini] = useState(false);
   const [store, setStore] = useState<Store | null>(null);
-  const [routes, setRoutes] = useState<MapDelivery[]>(EMPTY_ROUTES);
+  const [routes, setRoutes] = useState<StoreRoute[]>(EMPTY_ROUTES);
+  const [livePosition, setLivePosition] = useState<VehiclePosition | null>(null);
+  const [routeVersion, setRouteVersion] = useState(0);
   const [layer, setLayer] = useState<'photo' | 'street'>(HAS_3D ? 'photo' : 'street');
   const mapRef = useRef<DeliveryMapHandle>(null);
 
@@ -38,13 +42,13 @@ export default function StoresPage() {
         <div className={mapStyles.mapArea}>
           <div className={mapStyles.mapWrap}>
             {layer === 'photo' ? (
-              <Map3D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} stores={STORES} onViewStore={setStore} suspended={Boolean(store)} onStreetMap={() => setLayer('street')} />
+              <Map3D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} stores={STORES} onViewStore={setStore} suspended={Boolean(store)} onStreetMap={() => setLayer('street')} livePosition={livePosition} animateVehicle={false} />
             ) : (
-              <Map2D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} stores={STORES} onViewStore={setStore} />
+              <Map2D ref={mapRef} deliveries={routes} selectedId={routes[0]?.id ?? ''} onSelect={onSelect} stores={STORES} onViewStore={setStore} livePosition={livePosition} animateVehicle={false} />
             )}
           </div>
+          {routes[0] && <div className={styles.routeCorner}><StoreRouteSummary key={routeVersion} route={routes[0]} onClear={() => { setRoutes(EMPTY_ROUTES); setLivePosition(null); }} onPosition={setLivePosition} /></div>}
           <div className={styles.toolbox} aria-label="Map controls" role="group">
-            {routes[0] && <div className={styles.routeSummary} role="status"><strong>{routes[0].title}</strong><span>{routes[0].distance} · Road route</span><button type="button" onClick={() => setRoutes(EMPTY_ROUTES)}>Clear route</button></div>}
             {HAS_3D && (
               <div className={mapStyles.layerSwitch} role="group" aria-label="Map layer">
                 <button type="button" onClick={() => setLayer('photo')} aria-pressed={layer === 'photo'} className={layer === 'photo' ? mapStyles.layerBtnOn : mapStyles.layerBtn}>Photorealistic</button>
@@ -68,7 +72,7 @@ export default function StoresPage() {
       </main>
       {store && <StoreDrawer key={store.id} store={store} onClose={() => setStore(null)}>
         <StoreMessageAction store={store} />
-        <StoreRouteActions store={store} onRoute={route => { setRoutes([route]); setStore(null); }} />
+        <StoreRouteActions store={store} onRoute={route => { setLivePosition(null); setRouteVersion(value => value + 1); setRoutes([route]); setStore(null); }} />
       </StoreDrawer>}
     </div>
   );

@@ -25,6 +25,10 @@
 .secondary { background:#e5edce; color:#062f24; }
 .action:disabled { opacity:.55; cursor:wait; }
 .error { color:#a63629; font-size:13px; }
+.routeStart { display:grid; gap:6px; padding:12px; border:1px solid #cbd7b6; border-radius:12px; background:#fff; font-size:13px; overflow-wrap:anywhere; }
+.routeStart span { color:#536748; }
+.routePicker { position:fixed; inset:0; width:100%; max-width:none; height:100dvh; max-height:none; padding:0; border:0; margin:0; background:transparent; }
+.routePicker::backdrop { background:transparent; }
 @keyframes slideIn { from { transform:translateX(100%); } to { transform:translateX(0); } }
 @keyframes slideOut { to { transform:translateX(100%); opacity:0; } }
 @keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
